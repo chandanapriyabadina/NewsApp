@@ -1,45 +1,34 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
+// App.tsx
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
-
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
-
-  return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
-    </SafeAreaProvider>
-  );
-}
+import React, { useEffect } from 'react';
+import { Provider } from 'react-redux';
+import { AppState, AppStateStatus } from 'react-native';
+import { store } from './src/store';
+import { hydrateFromStorage, loadInitialArticles } from './src/store/slices/articlesSlice';
+import AppNavigator from './src/navigation/AppNavigator';
 
 function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
+  useEffect(() => {
+    store.dispatch(hydrateFromStorage()).then(() => {
+      const state = store.getState().articles;
+      if (state.articles.length === 0) {
+        store.dispatch(loadInitialArticles());
+      }
+    });
+    const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (nextState === 'active') console.log('App active');
+      else console.log('App backgrounded — data persisted');
+    });
+    return () => { subscription.remove(); };
+  }, []);
 
-  return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
-    </View>
-  );
+  return <AppNavigator />;
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});
-
-export default App;
+export default function App() {
+  return (
+    <Provider store={store}>
+      <AppContent />
+    </Provider>
+  );
+}
